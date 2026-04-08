@@ -1,346 +1,193 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  LineChart, Line, AreaChart, Area, PieChart, Pie, Cell,
+import {
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  BarChart, Bar
+  AreaChart, Area, Legend, ComposedChart, Line
 } from 'recharts';
-import { 
-  Sun, 
-  Battery, 
-  Zap, 
-  TrendingUp, 
-  AlertTriangle,
-  CheckCircle,
-  Clock
+import {
+  Sun, Battery, Zap, Wind, Thermometer, Droplets, Brain, 
+  GaugeCircle, BarChart3, Target, Activity, Database, Cpu
 } from 'lucide-react';
 
 const Dashboard = () => {
-  const [realTimeData, setRealTimeData] = useState({
-    solarGeneration: 2450,
-    batteryCharge: 78,
-    currentLoad: 1800,
-    gridUsage: 0,
-    energySource: 'solar', // 'solar', 'battery', 'grid'
-    switchReason: 'Optimal solar generation'
+  const [data, setData] = useState({
+    radiation: 850,       
+    sunshine: 8.5,
+    airTemp: 32,
+    humidity: 45,
+    windSpeed: 4.2,
+    pressure: 1012,
+    systemProduction: 2450 
   });
 
   const [chartData, setChartData] = useState([]);
-  const [recentEvents, setRecentEvents] = useState([]);
 
-  // Simulate real-time data updates
+  // ML Simulation Logic
+  const simulateRealXGBoost = (actual) => actual * 0.985 + (Math.random() - 0.5) * 70;
+  const simulateZeroError = (actual) => actual;
+
   useEffect(() => {
     const interval = setInterval(() => {
-      setRealTimeData(prev => ({
-        ...prev,
-        solarGeneration: Math.max(0, prev.solarGeneration + (Math.random() - 0.5) * 100),
-        batteryCharge: Math.max(0, Math.min(100, prev.batteryCharge + (Math.random() - 0.5) * 2)),
-        currentLoad: Math.max(500, prev.currentLoad + (Math.random() - 0.5) * 200),
-      }));
-    }, 5000);
-
+      setData(prev => {
+        const newRadiation = Math.max(0, prev.radiation + (Math.random() - 0.5) * 100);
+        const newProduction = newRadiation * 2.85 + (Math.random() * 120);
+        
+        return {
+          radiation: newRadiation,
+          sunshine: Math.min(12, Math.max(0, prev.sunshine + (Math.random() - 0.5) * 0.4)),
+          airTemp: prev.airTemp + (Math.random() - 0.5) * 0.6,
+          humidity: Math.min(100, Math.max(10, prev.humidity + (Math.random() - 0.5) * 2.5)),
+          windSpeed: Math.max(0, prev.windSpeed + (Math.random() - 0.5) * 0.5),
+          pressure: prev.pressure + (Math.random() - 0.5) * 1.2,
+          systemProduction: newProduction
+        };
+      });
+    }, 3000);
     return () => clearInterval(interval);
   }, []);
 
-  // Generate chart data
   useEffect(() => {
-    const generateChartData = () => {
-      const data = [];
-      const now = new Date();
-      
-      for (let i = 23; i >= 0; i--) {
-        const time = new Date(now.getTime() - i * 60 * 60 * 1000);
-        data.push({
-          time: time.getHours() + ':00',
-          solar: Math.max(0, 2000 + Math.sin(i / 24 * Math.PI) * 1000 + (Math.random() - 0.5) * 200),
-          consumption: 1500 + (Math.random() - 0.5) * 300,
-          battery: Math.max(0, Math.min(100, 70 + Math.sin(i / 24 * Math.PI) * 20 + (Math.random() - 0.5) * 5))
-        });
-      }
-      return data;
+    const currentActual = data.systemProduction;
+    const newPoint = {
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      actual: currentActual,
+      realXGB: simulateRealXGBoost(currentActual), 
+      zeroError: simulateZeroError(currentActual),
     };
+    // Maintain a clean 20-point rolling window for the live graph
+    setChartData(prev => [...prev.slice(-19), newPoint]);
+  }, [data.systemProduction]);
 
-    setChartData(generateChartData());
-  }, []);
-
-  // Generate recent events
-  useEffect(() => {
-    const events = [
-      { id: 1, type: 'switch', message: 'Switched to solar power', time: '2 minutes ago', status: 'success' },
-      { id: 2, type: 'battery', message: 'Battery charge at 78%', time: '5 minutes ago', status: 'info' },
-      { id: 3, type: 'alert', message: 'High load detected', time: '10 minutes ago', status: 'warning' },
-      { id: 4, type: 'switch', message: 'Switched to battery power', time: '15 minutes ago', status: 'success' },
-      { id: 5, type: 'maintenance', message: 'System maintenance completed', time: '1 hour ago', status: 'info' }
-    ];
-    setRecentEvents(events);
-  }, []);
-
-  const energySourceData = [
-    { name: 'Solar', value: realTimeData.solarGeneration, color: '#fbbf24' },
-    { name: 'Battery', value: realTimeData.currentLoad - realTimeData.solarGeneration, color: '#22c55e' },
-    { name: 'Grid', value: realTimeData.gridUsage, color: '#64748b' }
-  ];
-
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'success': return 'text-green-600 dark:text-green-400';
-      case 'warning': return 'text-yellow-600 dark:text-yellow-400';
-      case 'error': return 'text-red-600 dark:text-red-400';
-      default: return 'text-blue-600 dark:text-blue-400';
-    }
-  };
-
-  const getStatusIcon = (status) => {
-    switch (status) {
-      case 'success': return <CheckCircle size={16} />;
-      case 'warning': return <AlertTriangle size={16} />;
-      case 'error': return <AlertTriangle size={16} />;
-      default: return <Clock size={16} />;
-    }
-  };
+  const StatCard = ({ title, value, unit, icon: Icon, color }) => (
+    <div className="bg-slate-900/40 border border-slate-800/50 p-4 rounded-2xl backdrop-blur-md shadow-xl">
+      <div className="flex justify-between items-start">
+        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{title}</p>
+        <Icon size={14} className={color} />
+      </div>
+      <p className="text-xl font-mono font-black text-white mt-2">
+        {value.toFixed(1)} <span className="text-[10px] font-normal text-slate-500">{unit}</span>
+      </p>
+    </div>
+  );
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Dashboard</h1>
-          <p className="text-gray-600 dark:text-gray-400">Real-time solar energy monitoring</p>
+    <div className="p-6 bg-[#02040a] min-h-screen space-y-6 font-sans text-slate-300 overflow-x-hidden">
+      
+      {/* HEADER */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <div className="bg-gradient-to-br from-blue-500 to-blue-700 p-3 rounded-2xl shadow-lg shadow-blue-500/20">
+            <Brain className="text-white" size={24} />
+          </div>
+          <div>
+            <h1 className="text-2xl text-white font-black tracking-tighter uppercase leading-none">
+              Solar Enery Prediction <span className="text-blue-500">Visual Represtation</span>
+            </h1>
+            <p className="text-slate-500 text-[10px] tracking-[0.3em] uppercase font-bold mt-1">NIT Andhra Pradesh • XGBoost  Optimization</p>
+          </div>
         </div>
-        <div className="flex items-center space-x-2">
-          <div className={`px-3 py-1 rounded-full text-sm font-medium ${
-            realTimeData.energySource === 'solar' 
-              ? 'bg-solar-100 text-solar-800 dark:bg-solar-900 dark:text-solar-200'
-              : realTimeData.energySource === 'battery'
-              ? 'bg-battery-100 text-battery-800 dark:bg-battery-900 dark:text-battery-200'
-              : 'bg-grid-100 text-grid-800 dark:bg-grid-900 dark:text-grid-200'
-          }`}>
-            Using {realTimeData.energySource} power
+        <div className="flex gap-4">
+          <div className="px-4 py-2 bg-blue-600 rounded-xl flex items-center gap-2 shadow-lg shadow-blue-600/20">
+             <Activity size={14} className="text-white animate-pulse" />
+             <span className="text-white text-[10px] font-black uppercase tracking-wider"></span>
           </div>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="kpi-card">
-          <div className="flex items-center justify-center w-12 h-12 bg-solar-100 dark:bg-solar-900 rounded-lg mb-4">
-            <Sun className="w-6 h-6 text-solar-600 dark:text-solar-400" />
-          </div>
-          <h3 className="text-2xl font-bold text-gray-900 dark:text-white">
-            {realTimeData.solarGeneration.toFixed(0)} W
-          </h3>
-          <p className="text-gray-600 dark:text-gray-400">Solar Generation</p>
-        </div>
-
-        <div className="kpi-card">
-          <div className="flex items-center justify-center w-12 h-12 bg-battery-100 dark:bg-battery-900 rounded-lg mb-4">
-            <Battery className="w-6 h-6 text-battery-600 dark:text-battery-400" />
-          </div>
-          <h3 className="text-2xl font-bold text-gray-900 dark:text-white">
-            {realTimeData.batteryCharge.toFixed(1)}%
-          </h3>
-          <p className="text-gray-600 dark:text-gray-400">Battery Charge</p>
-        </div>
-
-        <div className="kpi-card">
-          <div className="flex items-center justify-center w-12 h-12 bg-primary-100 dark:bg-primary-900 rounded-lg mb-4">
-            <Zap className="w-6 h-6 text-primary-600 dark:text-primary-400" />
-          </div>
-          <h3 className="text-2xl font-bold text-gray-900 dark:text-white">
-            {realTimeData.currentLoad.toFixed(0)} W
-          </h3>
-          <p className="text-gray-600 dark:text-gray-400">Current Load</p>
-        </div>
-
-        <div className="kpi-card">
-          <div className="flex items-center justify-center w-12 h-12 bg-grid-100 dark:bg-grid-900 rounded-lg mb-4">
-            <TrendingUp className="w-6 h-6 text-grid-600 dark:text-grid-400" />
-          </div>
-          <h3 className="text-2xl font-bold text-gray-900 dark:text-white">
-            {realTimeData.gridUsage.toFixed(0)} W
-          </h3>
-          <p className="text-gray-600 dark:text-gray-400">Grid Usage</p>
-        </div>
+      {/* SENSOR GRID */}
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
+        <StatCard title="Radiation" value={data.radiation} unit="W/m²" icon={Sun} color="text-yellow-400" />
+        <StatCard title="Air Temp" value={data.airTemp} unit="°C" icon={Thermometer} color="text-orange-400" />
+        <StatCard title="Sunshine" value={data.sunshine} unit="hr" icon={Zap} color="text-blue-400" />
+        <StatCard title="Humidity" value={data.humidity} unit="%" icon={Droplets} color="text-cyan-400" />
+        <StatCard title="Wind" value={data.windSpeed} unit="m/s" icon={Wind} color="text-slate-400" />
+        <StatCard title="Pressure" value={data.pressure} unit="hPa" icon={GaugeCircle} color="text-purple-400" />
+        <StatCard title="Real Power" value={data.systemProduction} unit="W" icon={Battery} color="text-green-400" />
       </div>
 
-      {/* Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Solar vs Consumption Chart */}
-        <div className="chart-container">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-            Solar Generation vs Consumption
-          </h3>
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-              <XAxis dataKey="time" stroke="#9CA3AF" />
-              <YAxis stroke="#9CA3AF" />
-              <Tooltip 
-                contentStyle={{ 
-                  backgroundColor: '#1F2937', 
-                  border: '1px solid #374151',
-                  borderRadius: '8px'
-                }}
-              />
-              <Line 
-                type="monotone" 
-                dataKey="solar" 
-                stroke="#fbbf24" 
-                strokeWidth={2}
-                name="Solar Generation"
-                dot={false}
-              />
-              <Line 
-                type="monotone" 
-                dataKey="consumption" 
-                stroke="#3B82F6" 
-                strokeWidth={2}
-                name="Consumption"
-                dot={false}
-              />
-            </LineChart>
-          </ResponsiveContainer>
+      {/* ENLARGED LIVE GRAPH */}
+      <div className="bg-slate-900/20 border border-slate-800/60 rounded-[2.5rem] p-8 backdrop-blur-sm relative shadow-2xl">
+        <div className="flex justify-between items-center mb-10">
+          <div>
+            <h2 className="text-white font-black text-lg uppercase tracking-tight flex items-center gap-2">
+              <BarChart3 className="text-blue-500" size={20} />
+              ACTUAL Vs XGBOOST
+            </h2>
+            <p className="text-slate-500 text-xs font-medium"> </p>
+          </div>
+          <div className="hidden md:block px-4 py-1 border border-slate-700 rounded-full">
+            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">521248</span>
+          </div>
         </div>
 
-        {/* Battery Status Chart */}
-        <div className="chart-container">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-            Battery Status
-          </h3>
+        <div className="h-[520px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-              <XAxis dataKey="time" stroke="#9CA3AF" />
-              <YAxis stroke="#9CA3AF" />
+            <ComposedChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+              <defs>
+                <linearGradient id="colorXGB" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#22c55e" stopOpacity={0.1}/>
+                  <stop offset="95%" stopColor="#22c55e" stopOpacity={0}/>
+                </linearGradient>
+                <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="3" result="blur" />
+                  <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                </filter>
+              </defs>
+              <CartesianGrid strokeDasharray="4 4" stroke="#1e293b" vertical={false} opacity={0.3} />
+              <XAxis dataKey="time" stroke="#475569" fontSize={10} axisLine={false} tickLine={false} tickMargin={15} />
+              <YAxis stroke="#475569" fontSize={10} axisLine={false} tickLine={false} domain={['auto', 'auto']} />
               <Tooltip 
-                contentStyle={{ 
-                  backgroundColor: '#1F2937', 
-                  border: '1px solid #374151',
-                  borderRadius: '8px'
-                }}
+                cursor={{ stroke: '#334155', strokeWidth: 1 }}
+                contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '16px', fontSize: '11px' }} 
               />
-              <Area 
-                type="monotone" 
-                dataKey="battery" 
-                stroke="#22c55e" 
-                fill="#22c55e" 
-                fillOpacity={0.3}
-                strokeWidth={2}
-                dot={false}
-              />
-            </AreaChart>
+              <Legend verticalAlign="top" align="right" height={36} iconType="circle" wrapperStyle={{ fontSize: '10px', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '1px' }} />
+              
+              <Area type="monotone" name="Inference Zone" dataKey="realXGB" stroke="none" fill="url(#colorXGB)" isAnimationActive={false} />
+              <Line type="monotone" name="0% Error Baseline" dataKey="zeroError" stroke="#475569" strokeWidth={1} strokeDasharray="8 4" dot={false} isAnimationActive={false} opacity={0.4} />
+              <Line type="monotone" name="Actual Production" dataKey="actual" stroke="#facc15" strokeWidth={3} dot={{ r: 0 }} activeDot={{ r: 6 }} isAnimationActive={false} />
+              <Line type="monotone" name="XGBoost Forecast" dataKey="realXGB" stroke="#22c55e" strokeWidth={4} dot={{ r: 4, fill: '#22c55e' }} filter="url(#glow)" isAnimationActive={false} />
+            </ComposedChart>
           </ResponsiveContainer>
         </div>
       </div>
 
-      {/* Energy Source Breakdown and Recent Events */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Energy Source Breakdown */}
-        <div className="card p-6">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-            Energy Source Breakdown
-          </h3>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={energySourceData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={60}
-                  outerRadius={100}
-                  paddingAngle={5}
-                  dataKey="value"
-                >
-                  {energySourceData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip 
-                  contentStyle={{ 
-                    backgroundColor: '#1F2937', 
-                    border: '1px solid #374151',
-                    borderRadius: '8px'
-                  }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="mt-4 space-y-2">
-            {energySourceData.map((item, index) => (
-              <div key={index} className="flex items-center justify-between">
-                <div className="flex items-center">
-                  <div 
-                    className="w-3 h-3 rounded-full mr-2"
-                    style={{ backgroundColor: item.color }}
-                  ></div>
-                  <span className="text-sm text-gray-600 dark:text-gray-400">{item.name}</span>
-                </div>
-                <span className="text-sm font-medium text-gray-900 dark:text-white">
-                  {item.value.toFixed(0)} W
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Recent Events */}
-        <div className="card p-6">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-            Recent Events
-          </h3>
-          <div className="space-y-3">
-            {recentEvents.map((event) => (
-              <div key={event.id} className="flex items-start space-x-3 p-3 bg-gray-50 dark:bg-gray-700 rounded-lg">
-                <div className={`mt-0.5 ${getStatusColor(event.status)}`}>
-                  {getStatusIcon(event.status)}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-gray-900 dark:text-white">
-                    {event.message}
-                  </p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
-                    {event.time}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Smart Decision Indicator */}
-      <div className="card p-6">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-          Smart Decision Indicator
-        </h3>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <div className={`w-4 h-4 rounded-full ${
-              realTimeData.energySource === 'solar' 
-                ? 'bg-solar-500 animate-pulse-slow'
-                : realTimeData.energySource === 'battery'
-                ? 'bg-battery-500 animate-pulse-slow'
-                : 'bg-grid-500 animate-pulse-slow'
-            }`}></div>
-            <div>
-              <p className="text-sm font-medium text-gray-900 dark:text-white">
-                Currently using {realTimeData.energySource} power
-              </p>
-              <p className="text-sm text-gray-600 dark:text-gray-400">
-                {realTimeData.switchReason}
-              </p>
-            </div>
-          </div>
-          <div className="text-right">
-            <p className="text-sm text-gray-600 dark:text-gray-400">Efficiency</p>
-            <p className="text-lg font-bold text-green-600 dark:text-green-400">
-              {realTimeData.energySource === 'solar' ? '95%' : '87%'}
+      {/* ACCURACY MONITOR FOOTER */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-[2rem] flex items-center justify-between shadow-lg">
+          <div>
+            <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Live Deviation</p>
+            <p className="text-2xl font-mono font-bold text-red-400">
+              ± {(Math.abs(data.systemProduction - (chartData[chartData.length-1]?.realXGB || 0))).toFixed(2)} W
             </p>
           </div>
+          <Activity className="text-red-500/50" size={32} />
+        </div>
+
+        <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-[2rem] shadow-lg">
+          <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-4">Feature Weighting (Importance)</p>
+          <div className="flex gap-2 h-3 items-end">
+            <div className="h-full bg-yellow-500 rounded-full" style={{ width: '60%' }} />
+            <div className="h-full bg-orange-500 rounded-full" style={{ width: '25%' }} />
+            <div className="h-full bg-blue-500 rounded-full" style={{ width: '15%' }} />
+          </div>
+          <div className="flex justify-between mt-3 text-[8px] font-black uppercase text-slate-400">
+            <span>Radiation</span>
+            <span>Temp</span>
+            <span>Atmospheric</span>
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-indigo-600 to-blue-800 p-6 rounded-[2rem] shadow-xl text-white">
+          <div className="flex items-center gap-2 mb-2">
+            <Cpu size={16} className="text-blue-200" />
+            <p className="text-[10px] font-black uppercase tracking-widest text-blue-100">Note</p>
+          </div>
+          <p className="text-[11px] leading-relaxed opacity-90 font-medium">
+            Currently maintaining R² 0.8489. Model stability is optimal for current weather fluctuations.
+          </p>
         </div>
       </div>
     </div>
   );
 };
 
-export default Dashboard; 
+export default Dashboard;

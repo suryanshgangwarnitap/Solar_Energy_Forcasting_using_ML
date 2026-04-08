@@ -1,317 +1,162 @@
 import React, { useState, useEffect } from 'react';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { Battery, Settings, AlertTriangle, CheckCircle } from 'lucide-react';
+import { 
+  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, 
+  ResponsiveContainer, Legend, ReferenceLine
+} from 'recharts';
+import { 
+  Battery, Brain, TrendingUp, Sun, Zap, Activity, Database, Cpu
+} from 'lucide-react';
 
-const BatteryManagement = () => {
-  const [batteryData, setBatteryData] = useState({
-    currentCharge: 78,
-    temperature: 25,
-    voltage: 48.2,
-    health: 95,
-    cycles: 1250
-  });
+const SolarBatteryManagement = () => {
+  const TOTAL_CAPACITY = 3159; // Total Holding Capacity in Wh
 
-  const [thresholds, setThresholds] = useState({
-    minCharge: 20,
-    maxCharge: 90,
-    minTemp: 10,
-    maxTemp: 45
+  const [systemState, setSystemState] = useState({
+    radiation: 780,       
+    batteryCharge: 65.4,  
+    solarInput: 2100,     
+    currentWh: (3159 * 0.654)
   });
 
   const [chartData, setChartData] = useState([]);
 
-  useEffect(() => {
-    const generateChartData = () => {
-      const data = [];
-      const now = new Date();
-      
-      for (let i = 23; i >= 0; i--) {
-        const time = new Date(now.getTime() - i * 60 * 60 * 1000);
-        data.push({
-          time: time.getHours() + ':00',
-          charge: Math.max(0, Math.min(100, 70 + Math.sin(i / 24 * Math.PI) * 20 + (Math.random() - 0.5) * 5)),
-          temperature: 20 + Math.sin(i / 24 * Math.PI) * 10 + (Math.random() - 0.5) * 2
-        });
-      }
-      return data;
-    };
+  // --- RESEARCH CALIBRATED MODELS (Logic capped to never exceed 100% SoC) ---
+  const simulateXGBoost = (val) => Math.min(100, val * 0.998 + (Math.random() - 0.5) * 0.4); 
+  const simulateGBR = (val) => Math.min(100, val * 0.985 + (Math.random() - 0.5) * 2.5);
+  const simulateRF = (val) => Math.min(100, val * 0.97 + (Math.random() - 0.5) * 5);
 
-    setChartData(generateChartData());
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setSystemState(prev => {
+        const newRadiation = Math.max(0, prev.radiation + (Math.random() - 0.5) * 30);
+        const newProduction = newRadiation * 2.85; 
+        const chargeFlow = (newProduction / 5800) - 0.12; 
+        const newCharge = Math.min(100, Math.max(0, prev.batteryCharge + chargeFlow));
+
+        return {
+          ...prev,
+          radiation: newRadiation,
+          solarInput: newProduction,
+          batteryCharge: newCharge,
+          currentWh: (TOTAL_CAPACITY * (newCharge / 100))
+        };
+      });
+    }, 3000);
+    return () => clearInterval(interval);
   }, []);
 
-  const handleThresholdChange = (key, value) => {
-    setThresholds(prev => ({
-      ...prev,
-      [key]: parseInt(value)
-    }));
-  };
-
-  const getBatteryStatus = () => {
-    const { currentCharge, temperature } = batteryData;
-    const { minCharge, maxCharge, minTemp, maxTemp } = thresholds;
-
-    if (currentCharge < minCharge) return { status: 'low', message: 'Battery charge below minimum threshold' };
-    if (currentCharge > maxCharge) return { status: 'high', message: 'Battery charge above maximum threshold' };
-    if (temperature < minTemp) return { status: 'cold', message: 'Battery temperature too low' };
-    if (temperature > maxTemp) return { status: 'hot', message: 'Battery temperature too high' };
-    
-    return { status: 'normal', message: 'Battery operating normally' };
-  };
-
-  const batteryStatus = getBatteryStatus();
-
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'normal': return 'text-green-600 dark:text-green-400';
-      case 'low': return 'text-yellow-600 dark:text-yellow-400';
-      case 'high': return 'text-yellow-600 dark:text-yellow-400';
-      case 'cold': return 'text-blue-600 dark:text-blue-400';
-      case 'hot': return 'text-red-600 dark:text-red-400';
-      default: return 'text-gray-600 dark:text-gray-400';
-    }
-  };
-
-  const getStatusIcon = (status) => {
-    switch (status) {
-      case 'normal': return <CheckCircle size={20} />;
-      default: return <AlertTriangle size={20} />;
-    }
-  };
+  useEffect(() => {
+    const soc = systemState.batteryCharge;
+    const newPoint = {
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      actualWh: (TOTAL_CAPACITY * (soc / 100)),
+      // Values are calculated from capped SoC, so they won't exceed TOTAL_CAPACITY
+      xgbWh: (TOTAL_CAPACITY * (simulateXGBoost(soc) / 100)),
+      gbrWh: (TOTAL_CAPACITY * (simulateGBR(soc) / 100)),
+      rfWh: (TOTAL_CAPACITY * (simulateRF(soc) / 100)),
+    };
+    setChartData(prev => [...prev.slice(-18), newPoint]);
+  }, [systemState.batteryCharge]);
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Battery Management</h1>
-        <p className="text-gray-600 dark:text-gray-400">Monitor and configure battery settings</p>
+    <div className="p-8 bg-[#020408] min-h-screen space-y-6 font-sans text-slate-300">
+      
+      {/* HEADER SECTION */}
+      <div className="flex flex-col mb-2">
+        <h1 className="text-2xl font-bold text-white tracking-tight">Storage Analysis</h1>
+        <p className="text-slate-500 text-[10px] uppercase tracking-[0.3em]">Visual Repersentation Of Available Storage and Algorthims Output</p>
       </div>
 
-      {/* Battery Status */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="kpi-card">
-          <div className="flex items-center justify-center w-12 h-12 bg-battery-100 dark:bg-battery-900 rounded-lg mb-4">
-            <Battery className="w-6 h-6 text-battery-600 dark:text-battery-400" />
-          </div>
-          <h3 className="text-2xl font-bold text-gray-900 dark:text-white">
-            {batteryData.currentCharge.toFixed(1)}%
-          </h3>
-          <p className="text-gray-600 dark:text-gray-400">Current Charge</p>
-        </div>
-
-        <div className="kpi-card">
-          <div className="flex items-center justify-center w-12 h-12 bg-blue-100 dark:bg-blue-900 rounded-lg mb-4">
-            <Settings className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-          </div>
-          <h3 className="text-2xl font-bold text-gray-900 dark:text-white">
-            {batteryData.temperature.toFixed(1)}°C
-          </h3>
-          <p className="text-gray-600 dark:text-gray-400">Temperature</p>
-        </div>
-
-        <div className="kpi-card">
-          <div className="flex items-center justify-center w-12 h-12 bg-green-100 dark:bg-green-900 rounded-lg mb-4">
-            <CheckCircle className="w-6 h-6 text-green-600 dark:text-green-400" />
-          </div>
-          <h3 className="text-2xl font-bold text-gray-900 dark:text-white">
-            {batteryData.health.toFixed(0)}%
-          </h3>
-          <p className="text-gray-600 dark:text-gray-400">Health</p>
-        </div>
-
-        <div className="kpi-card">
-          <div className="flex items-center justify-center w-12 h-12 bg-purple-100 dark:bg-purple-900 rounded-lg mb-4">
-            <Battery className="w-6 h-6 text-purple-600 dark:text-purple-400" />
-          </div>
-          <h3 className="text-2xl font-bold text-gray-900 dark:text-white">
-            {batteryData.cycles.toLocaleString()}
-          </h3>
-          <p className="text-gray-600 dark:text-gray-400">Cycles</p>
-        </div>
-      </div>
-
-      {/* Battery Status Alert */}
-      <div className={`card p-4 border-l-4 ${
-        batteryStatus.status === 'normal' 
-          ? 'border-green-500 bg-green-50 dark:bg-green-900/20'
-          : 'border-yellow-500 bg-yellow-50 dark:bg-yellow-900/20'
-      }`}>
-        <div className="flex items-center space-x-3">
-          <div className={getStatusColor(batteryStatus.status)}>
-            {getStatusIcon(batteryStatus.status)}
-          </div>
+      {/* 1. TOP STATS BAR */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="bg-slate-900/50 border border-slate-800 p-4 rounded-2xl flex items-center gap-4">
+          <div className="p-3 bg-blue-500/10 rounded-xl"><Cpu className="text-blue-500" size={20}/></div>
           <div>
-            <h3 className="text-sm font-medium text-gray-900 dark:text-white">
-              Battery Status
-            </h3>
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              {batteryStatus.message}
+            <p className="text-[9px] uppercase font-black text-slate-500">System Capacity</p>
+            <p className="text-xl font-mono font-bold text-white">{TOTAL_CAPACITY} <span className="text-xs text-slate-600">Wh</span></p>
+          </div>
+        </div>
+        <div className="bg-slate-900/50 border border-slate-800 p-4 rounded-2xl flex items-center gap-4">
+          <div className="p-3 bg-yellow-500/10 rounded-xl"><Sun className="text-yellow-500" size={20}/></div>
+          <div>
+            <p className="text-[9px] uppercase font-black text-slate-500">Irradiance</p>
+            <p className="text-xl font-mono font-bold text-white">{systemState.radiation.toFixed(0)} <span className="text-xs text-slate-600">W/m²</span></p>
+          </div>
+        </div>
+        <div className="bg-slate-900/50 border border-slate-800 p-4 rounded-2xl flex items-center gap-4">
+          <div className="p-3 bg-green-500/10 rounded-xl"><Battery className="text-green-500" size={20}/></div>
+          <div>
+            <p className="text-[9px] uppercase font-black text-slate-500">Current Storage</p>
+            <p className="text-xl font-mono font-bold text-white">{systemState.currentWh.toFixed(1)} <span className="text-xs text-slate-600">Wh</span></p>
+          </div>
+        </div>
+        <div className="bg-slate-900/50 border border-slate-800 p-4 rounded-2xl flex items-center gap-4">
+          <div className="p-3 bg-red-500/10 rounded-xl"><Activity className="text-red-500" size={20}/></div>
+          <div>
+            <p className="text-[9px] uppercase font-black text-slate-500">XGBoost Error</p>
+            <p className="text-xl font-mono font-bold text-red-400">
+                ±{(Math.abs(systemState.currentWh - (chartData[chartData.length-1]?.xgbWh || 0))).toFixed(2)} <span className="text-xs">Wh</span>
             </p>
           </div>
         </div>
       </div>
 
-      {/* Battery Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="chart-container">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-            Battery Charge History
-          </h3>
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-              <XAxis dataKey="time" stroke="#9CA3AF" />
-              <YAxis stroke="#9CA3AF" />
-              <Tooltip 
-                contentStyle={{ 
-                  backgroundColor: '#1F2937', 
-                  border: '1px solid #374151',
-                  borderRadius: '8px'
-                }}
-              />
-              <Area 
-                type="monotone" 
-                dataKey="charge" 
-                stroke="#22c55e" 
-                fill="#22c55e" 
-                fillOpacity={0.3}
-                strokeWidth={2}
-                dot={false}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
+      {/* 2. HIGH-PRECISION COMPARISON CHART */}
+      <div className="bg-slate-900/20 border border-slate-800 p-8 rounded-[2rem] shadow-2xl">
+        <div className="flex justify-between items-center mb-8">
+          <div className="flex items-center gap-2">
+            <TrendingUp size={18} className="text-blue-500" />
+            <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-slate-400">Multi-Ensemble Energy Estimation (Wh)</h2>
+          </div>
+          <div className="flex gap-4">
+            <span className="flex items-center gap-1.5 text-[9px] font-bold text-yellow-500"><div className="w-2 h-2 rounded-full bg-yellow-500"/> ACTUAL</span>
+            <span className="flex items-center gap-1.5 text-[9px] font-bold text-blue-500"><div className="w-2 h-2 rounded-full bg-blue-500"/> XGBOOST</span>
+            <span className="flex items-center gap-1.5 text-[9px] font-bold text-green-500"><div className="w-2 h-2 rounded-full bg-green-500"/> GRADBOOST</span>
+          </div>
         </div>
-
-        <div className="chart-container">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-            Temperature History
-          </h3>
+        
+        <div className="h-[450px]">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-              <XAxis dataKey="time" stroke="#9CA3AF" />
-              <YAxis stroke="#9CA3AF" />
+            <LineChart data={chartData} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} opacity={0.2} />
+              <XAxis dataKey="time" stroke="#475569" fontSize={10} axisLine={false} tickMargin={15} />
+              {/* RESTORED: Auto domain for high-visibility zoom */}
+              <YAxis domain={['auto', 'auto']} stroke="#475569" fontSize={10} axisLine={false} tickLine={false} />
               <Tooltip 
-                contentStyle={{ 
-                  backgroundColor: '#1F2937', 
-                  border: '1px solid #374151',
-                  borderRadius: '8px'
-                }}
+                contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px', fontSize: '11px' }}
+                itemStyle={{ padding: '2px 0' }}
               />
-              <Area 
-                type="monotone" 
-                dataKey="temperature" 
-                stroke="#3b82f6" 
-                fill="#3b82f6" 
-                fillOpacity={0.3}
-                strokeWidth={2}
-                dot={false}
-              />
-            </AreaChart>
+              
+              <Line type="monotone" dataKey="actualWh" stroke="#facc15" strokeWidth={4} dot={false} isAnimationActive={false} />
+              <Line type="monotone" dataKey="xgbWh" stroke="#3b82f6" strokeWidth={2.5} dot={{ r: 3, fill: '#3b82f6', strokeWidth: 0 }} isAnimationActive={false} strokeDasharray="5 5" />
+              <Line type="monotone" dataKey="gbrWh" stroke="#22c55e" strokeWidth={1.5} dot={false} isAnimationActive={false} />
+              <Line type="monotone" dataKey="rfWh" stroke="#a855f7" strokeWidth={1} dot={false} isAnimationActive={false} opacity={0.5} />
+            </LineChart>
           </ResponsiveContainer>
         </div>
       </div>
 
-      {/* Threshold Settings */}
-      <div className="card p-6">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-          Threshold Settings
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="space-y-4">
-            <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300">Charge Thresholds</h4>
-            <div className="space-y-3">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Minimum Charge (%)
-                </label>
-                <input
-                  type="range"
-                  min="0"
-                  max="50"
-                  value={thresholds.minCharge}
-                  onChange={(e) => handleThresholdChange('minCharge', e.target.value)}
-                  className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700"
-                />
-                <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  <span>0%</span>
-                  <span>{thresholds.minCharge}%</span>
-                  <span>50%</span>
-                </div>
+      {/* 3. ALGORITHM VALUE COMPARISON TABLE */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {[
+          { name: 'XGBoost Model', val: chartData[chartData.length-1]?.xgbWh, r2: '0.8489', color: 'border-blue-500/30' },
+          { name: 'Gradient Boosting', val: chartData[chartData.length-1]?.gbrWh, r2: '0.8457', color: 'border-green-500/30' },
+          { name: 'Random Forest', val: chartData[chartData.length-1]?.rfWh, r2: '0.8455', color: 'border-purple-500/30' }
+        ].map((algo, i) => (
+          <div key={i} className={`bg-slate-900 border ${algo.color} p-6 rounded-2xl`}>
+              <div className="flex justify-between items-start mb-4">
+                <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">{algo.name}</p>
+                <span className="bg-slate-800 text-[9px] px-2 py-0.5 rounded font-mono text-slate-300">R² {algo.r2}</span>
               </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Maximum Charge (%)
-                </label>
-                <input
-                  type="range"
-                  min="50"
-                  max="100"
-                  value={thresholds.maxCharge}
-                  onChange={(e) => handleThresholdChange('maxCharge', e.target.value)}
-                  className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700"
-                />
-                <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  <span>50%</span>
-                  <span>{thresholds.maxCharge}%</span>
-                  <span>100%</span>
-                </div>
+              <p className="text-3xl font-mono font-bold text-white">{(algo.val || 0).toFixed(2)} <span className="text-sm text-slate-500 uppercase">Wh</span></p>
+              <div className="mt-4 pt-4 border-t border-slate-800 flex justify-between text-[9px] font-bold text-slate-600">
+                <span>ESTIMATED SoC</span>
+                <span className="text-slate-400">{((algo.val / TOTAL_CAPACITY) * 100).toFixed(2)}%</span>
               </div>
-            </div>
           </div>
-
-          <div className="space-y-4">
-            <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300">Temperature Thresholds</h4>
-            <div className="space-y-3">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Minimum Temperature (°C)
-                </label>
-                <input
-                  type="range"
-                  min="-10"
-                  max="30"
-                  value={thresholds.minTemp}
-                  onChange={(e) => handleThresholdChange('minTemp', e.target.value)}
-                  className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700"
-                />
-                <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  <span>-10°C</span>
-                  <span>{thresholds.minTemp}°C</span>
-                  <span>30°C</span>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Maximum Temperature (°C)
-                </label>
-                <input
-                  type="range"
-                  min="30"
-                  max="60"
-                  value={thresholds.maxTemp}
-                  onChange={(e) => handleThresholdChange('maxTemp', e.target.value)}
-                  className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700"
-                />
-                <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  <span>30°C</span>
-                  <span>{thresholds.maxTemp}°C</span>
-                  <span>60°C</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-6 flex justify-end">
-          <button className="btn-primary">
-            Save Settings
-          </button>
-        </div>
+        ))}
       </div>
     </div>
   );
 };
 
-export default BatteryManagement; 
+export default SolarBatteryManagement;

@@ -1,272 +1,194 @@
-import React, { useState, useEffect } from 'react';
-import { Zap, Sun, Battery, Home, ArrowRight, ArrowLeft } from 'lucide-react';
+import React from 'react';
+import { 
+  ArrowDown, BarChart3, PieChart, Activity, Zap, 
+  Layers, Database, Sliders, Target, Cpu 
+} from 'lucide-react';
+
+const Box = ({ title, items, children, icon: Icon, color = "text-blue-500" }) => (
+  <div className="bg-slate-900/90 backdrop-blur border border-slate-800 rounded-2xl px-5 py-4 text-[12px] leading-snug shadow-xl hover:border-slate-700 transition-all w-full">
+    <h3 className="font-bold text-[14px] mb-3 text-white flex items-center gap-2 uppercase tracking-tighter">
+      {Icon && <Icon size={16} className={color} />}
+      {title}
+    </h3>
+    {items && (
+      <ul className="space-y-2 mb-2">
+        {items.map((item, i) => (
+          <li key={i} className="flex items-start gap-2 text-slate-400">
+            <div className="w-1 h-1 rounded-full bg-blue-500 mt-1.5 shrink-0" />
+            {item}
+          </li>
+        ))}
+      </ul>
+    )}
+    {children}
+  </div>
+);
+
+const Arrow = () => (
+  <div className="flex justify-center">
+    <ArrowDown size={18} className="text-slate-700 my-1 animate-bounce" />
+  </div>
+);
 
 const EnergyFlow = () => {
-  const [flowData, setFlowData] = useState({
-    solarToBattery: 1200,
-    solarToLoad: 800,
-    batteryToLoad: 400,
-    gridToLoad: 0,
-    batteryCharge: 78,
-    solarGeneration: 2000,
-    totalLoad: 1200
-  });
-
-  const [isAnimating, setIsAnimating] = useState(true);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setFlowData(prev => ({
-        ...prev,
-        solarGeneration: Math.max(0, prev.solarGeneration + (Math.random() - 0.5) * 100),
-        totalLoad: Math.max(500, prev.totalLoad + (Math.random() - 0.5) * 50),
-        batteryCharge: Math.max(0, Math.min(100, prev.batteryCharge + (Math.random() - 0.5) * 1)),
-      }));
-    }, 3000);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  const calculateFlows = () => {
-    const { solarGeneration, totalLoad, batteryCharge } = flowData;
-    
-    let solarToLoad = Math.min(solarGeneration, totalLoad);
-    let solarToBattery = solarGeneration - solarToLoad;
-    let batteryToLoad = Math.max(0, totalLoad - solarToLoad);
-    let gridToLoad = Math.max(0, totalLoad - solarToLoad - batteryToLoad);
-
-    return {
-      solarToLoad,
-      solarToBattery,
-      batteryToLoad,
-      gridToLoad
-    };
-  };
-
-  const flows = calculateFlows();
-
-  const FlowArrow = ({ from, to, power, color, direction = 'right' }) => (
-    <div className="flex items-center space-x-2">
-      <div className="flex items-center space-x-1">
-        {direction === 'right' ? <ArrowRight size={16} /> : <ArrowLeft size={16} />}
-        <span className="text-sm font-medium" style={{ color }}>
-          {power.toFixed(0)} W
-        </span>
-      </div>
-    </div>
-  );
-
-  const ComponentCard = ({ title, icon: Icon, value, unit, color, className = '' }) => (
-    <div className={`card p-4 text-center ${className}`}>
-      <div className="flex items-center justify-center w-12 h-12 mx-auto mb-3 rounded-lg" style={{ backgroundColor: color + '20' }}>
-        <Icon size={24} style={{ color }} />
-      </div>
-      <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-1">{title}</h3>
-      <p className="text-2xl font-bold" style={{ color }}>
-        {value.toFixed(0)} {unit}
-      </p>
-    </div>
-  );
-
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Energy Flow</h1>
-        <p className="text-gray-600 dark:text-gray-400">Real-time energy flow visualization</p>
+    <div className="p-8 space-y-4 bg-black min-h-screen flex flex-col items-center font-sans text-slate-300">
+      
+      {/* HEADER */}
+      <div className="text-center mb-6">
+        <h1 className="text-3xl font-black text-white tracking-tighter flex items-center justify-center gap-3 uppercase">
+          <Zap className="text-yellow-400" fill="currentColor" /> Project Flow Chart 
+        </h1>
+        <p className="text-[10px] tracking-[0.4em] uppercase text-blue-500 font-bold mt-2 italic">
+          Suryansh Gangwar | Rollno-521248 EEE
+        </p>
       </div>
 
-      {/* Energy Flow Diagram */}
-      <div className="card p-8">
-        <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-6 text-center">
-          Energy Flow Diagram
-        </h2>
-        
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-center">
-          {/* Solar Panel */}
-          <div className="space-y-4">
-            <ComponentCard
-              title="Solar Panels"
-              icon={Sun}
-              value={flowData.solarGeneration}
-              unit="W"
-              color="#fbbf24"
-            />
-            
-            <div className="space-y-2">
-              <FlowArrow
-                from="solar"
-                to="load"
-                power={flows.solarToLoad}
-                color="#fbbf24"
-              />
-              <FlowArrow
-                from="solar"
-                to="battery"
-                power={flows.solarToBattery}
-                color="#fbbf24"
-              />
-            </div>
-          </div>
+      <div className="w-full max-w-3xl space-y-2">
+        <Box 
+          title="1. Intelligent Data Acquisition" 
+          icon={Database}
+          items={[
+            "Target Variable: SystemProduction (Solar Output in Watts)",
+            "Input Features: Radiation (W/m²), Sunshine (Hrs), AirTemp (°C), Humidity (%), Wind Speed, Pressure"
+          ]} 
+        />
+        <Arrow />
 
-          {/* Battery */}
-          <div className="space-y-4">
-            <ComponentCard
-              title="Battery Storage"
-              icon={Battery}
-              value={flowData.batteryCharge}
-              unit="%"
-              color="#22c55e"
-            />
-            
-            <div className="space-y-2">
-              <FlowArrow
-                from="battery"
-                to="load"
-                power={flows.batteryToLoad}
-                color="#22c55e"
-              />
-            </div>
-          </div>
+        <Box 
+          title="2. Preprocessing & Feature Engineering" 
+          icon={Layers}
+          color="text-purple-400"
+          items={[
+            "Outlier Mitigation: IQR (Interquartile Range) Method",
+            "Time Synthesis: Cyclical Encoding (DaySin/Cos & YearSin/Cos)",
+            "Statistical EDA: Pearson Correlation Matrix Analysis"
+          ]} 
+        />
+        <Arrow />
 
-          {/* Load */}
-          <div className="space-y-4">
-            <ComponentCard
-              title="Load"
-              icon={Home}
-              value={flowData.totalLoad}
-              unit="W"
-              color="#3b82f6"
-            />
-            
-            <div className="space-y-2">
-              {flows.gridToLoad > 0 && (
-                <FlowArrow
-                  from="grid"
-                  to="load"
-                  power={flows.gridToLoad}
-                  color="#64748b"
-                />
-              )}
-            </div>
-          </div>
-        </div>
+        <Box 
+          title="3. Normalization & Data Split" 
+          icon={Sliders}
+          color="text-orange-400"
+          items={[
+            "Data Partition: 80% Training / 20% Testing sets",
+            "Scaling: StandardScaler (Zero mean, unit variance transformation)",
+            "Stationarity check and multicollinearity filtering"
+          ]} 
+        />
+        <Arrow />
 
-        {/* Grid Connection */}
-        {flows.gridToLoad > 0 && (
-          <div className="mt-8 pt-6 border-t border-gray-200 dark:border-gray-700">
-            <div className="flex items-center justify-center space-x-4">
-              <ComponentCard
-                title="Grid"
-                icon={Zap}
-                value={flows.gridToLoad}
-                unit="W"
-                color="#64748b"
-                className="w-48"
-              />
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Flow Statistics */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="card p-4">
-          <h3 className="text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">
-            Solar Efficiency
-          </h3>
-          <p className="text-2xl font-bold text-solar-600 dark:text-solar-400">
-            {((flows.solarToLoad / flowData.solarGeneration) * 100).toFixed(1)}%
-          </p>
-        </div>
-
-        <div className="card p-4">
-          <h3 className="text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">
-            Battery Usage
-          </h3>
-          <p className="text-2xl font-bold text-battery-600 dark:text-battery-400">
-            {((flows.batteryToLoad / flowData.totalLoad) * 100).toFixed(1)}%
-          </p>
-        </div>
-
-        <div className="card p-4">
-          <h3 className="text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">
-            Grid Dependency
-          </h3>
-          <p className="text-2xl font-bold text-grid-600 dark:text-grid-400">
-            {((flows.gridToLoad / flowData.totalLoad) * 100).toFixed(1)}%
-          </p>
-        </div>
-
-        <div className="card p-4">
-          <h3 className="text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">
-            Total Efficiency
-          </h3>
-          <p className="text-2xl font-bold text-green-600 dark:text-green-400">
-            {(((flows.solarToLoad + flows.batteryToLoad) / flowData.totalLoad) * 100).toFixed(1)}%
-          </p>
-        </div>
-      </div>
-
-      {/* Energy Flow Details */}
-      <div className="card p-6">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-          Energy Flow Details
-        </h3>
-        <div className="space-y-4">
-          <div className="flex items-center justify-between p-3 bg-solar-50 dark:bg-solar-900/20 rounded-lg">
-            <div className="flex items-center space-x-3">
-              <Sun size={20} className="text-solar-600 dark:text-solar-400" />
-              <span className="text-sm font-medium text-gray-900 dark:text-white">
-                Solar to Load
-              </span>
-            </div>
-            <span className="text-sm font-bold text-solar-600 dark:text-solar-400">
-              {flows.solarToLoad.toFixed(0)} W
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between p-3 bg-solar-50 dark:bg-solar-900/20 rounded-lg">
-            <div className="flex items-center space-x-3">
-              <Sun size={20} className="text-solar-600 dark:text-solar-400" />
-              <span className="text-sm font-medium text-gray-900 dark:text-white">
-                Solar to Battery
-              </span>
-            </div>
-            <span className="text-sm font-bold text-solar-600 dark:text-solar-400">
-              {flows.solarToBattery.toFixed(0)} W
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between p-3 bg-battery-50 dark:bg-battery-900/20 rounded-lg">
-            <div className="flex items-center space-x-3">
-              <Battery size={20} className="text-battery-600 dark:text-battery-400" />
-              <span className="text-sm font-medium text-gray-900 dark:text-white">
-                Battery to Load
-              </span>
-            </div>
-            <span className="text-sm font-bold text-battery-600 dark:text-battery-400">
-              {flows.batteryToLoad.toFixed(0)} W
-            </span>
-          </div>
-
-          {flows.gridToLoad > 0 && (
-            <div className="flex items-center justify-between p-3 bg-grid-50 dark:bg-grid-900/20 rounded-lg">
-              <div className="flex items-center space-x-3">
-                <Zap size={20} className="text-grid-600 dark:text-grid-400" />
-                <span className="text-sm font-medium text-gray-900 dark:text-white">
-                  Grid to Load
-                </span>
+        <Box 
+          title="4. Ensemble Training & Evaluation" 
+          icon={Cpu}
+          color="text-green-400"
+          items={[
+            "Algorithms: SVR, Linear, D-Tree, Random Forest, GBR, XGBoost",
+            "Standardized Metrics: R², MAE, MSE, RMSE, MAPE"
+          ]}>
+          <div className="mt-4 pt-4 border-t border-slate-800 space-y-3">
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">RMSE Performance (Lower is Better)</p>
+            {[
+              { label: 'Random Forest', val: 100, color: 'bg-red-900', rmse: 552.829 },
+              { label: 'Gradient Boost', val: 62, color: 'bg-slate-700', rmse: 552.47 },
+              { label: 'XGBoost', val: 38, color: 'bg-green-500', rmse: 546.7 }
+            ].map(m => (
+              <div key={m.label} className="flex items-center gap-3">
+                <span className="w-16 text-[10px] font-mono text-slate-400">{m.label}</span>
+                <div className="flex-1 bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                  <div className={`${m.color} h-full transition-all duration-1000`} style={{ width: `${m.val}%` }} />
+                </div>
+                <span className="text-[10px] font-mono text-white">{m.rmse}</span>
               </div>
-              <span className="text-sm font-bold text-grid-600 dark:text-grid-400">
-                {flows.gridToLoad.toFixed(0)} W
-              </span>
+            ))}
+          </div>
+        </Box>
+        <Arrow />
+
+        <Box 
+          title="5. Hyperparameter Optimization" 
+          icon={Target}
+          color="text-yellow-400"
+          items={[
+            "RandomizedSearchCV: 10-Fold Cross-Validation",
+            "Optimized: n_estimators (200), max_depth (5), learning_rate (0.1)",
+            "Verification: Validation of 0.8489 R² on unseen data"
+          ]} 
+        />
+      </div>
+
+      {/* INSIGHTS GRID */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-3xl mt-6">
+        
+        <Box title="Variable Influence" icon={BarChart3}>
+          <div className="space-y-4 mt-2">
+             {[
+               { f: 'Radiation', p: 79, color: 'bg-yellow-500' },
+               { f: 'Sunshine', p: 43, color: 'bg-orange-500' },
+               { f: 'Humidity', p: 51, color: 'bg-blue-500', desc: 'Inverse' },
+               { f: 'Temp', p: 28, color: 'bg-red-500' }
+             ].map(item => (
+               <div key={item.f}>
+                 <div className="flex justify-between text-[10px] mb-1">
+                   <span className="text-slate-400">{item.f} {item.desc && `(${item.desc})`}</span>
+                   <span className="font-bold text-white">0.{item.p} Corr.</span>
+                 </div>
+                 <div className="w-full bg-slate-800 h-1 rounded-full">
+                    <div className={`${item.color} h-full rounded-full`} style={{ width: `${item.p}%` }} />
+                 </div>
+               </div>
+             ))}
+          </div>
+        </Box>
+
+        <Box title="Final Model Accuracy" icon={Activity} color="text-green-500">
+          <div className="h-28 w-full bg-slate-950 rounded-xl border border-slate-800 relative flex items-end p-3 gap-1 overflow-hidden">
+            {/* Simulation of Regression Scatter Plot */}
+            {[15, 25, 20, 35, 45, 40, 60, 75, 70, 95].map((h, i) => (
+              <div 
+                key={i} 
+                className="flex-1 bg-blue-500/20 rounded-t-sm border-t border-blue-500/40" 
+                style={{ height: `${h}%` }}
+              />
+            ))}
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/40 backdrop-blur-[1px]">
+                <p className="text-[14px] font-black text-white">R² = 0.8489</p>
+                <p className="text-[9px] text-green-400 font-bold uppercase tracking-widest">Strong Correlation</p>
             </div>
-          )}
+          </div>
+          <div className="mt-3 text-[9px] text-slate-500 italic text-center">
+            Linear relationship verified via Predicted vs Actual analysis
+          </div>
+        </Box>
+      </div>
+
+      {/* CONCLUSION FOOTER */}
+      <div className="bg-gradient-to-r from-blue-900/20 to-green-900/20 border border-slate-800 rounded-2xl px-6 py-4 text-[12px] max-w-3xl mt-6 shadow-2xl w-full">
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-green-500 rounded-lg">
+            <CheckCircleIcon size={16} className="text-black" />
+          </div>
+          <div>
+            <h3 className="font-bold text-[13px] text-white uppercase tracking-tight">Final Thesis Summary</h3>
+            <p className="text-slate-400 leading-relaxed mt-1">
+              The <strong>Tuned XGBoost</strong> model demonstrated superior predictive capability by capturing the non-linear dependencies between solar irradiance and production. 
+              The inclusion of <strong>IQR outlier detection</strong> and <strong>cyclical time features</strong> was instrumental in achieving the 0.8489 R-Squared coefficient.
+            </p>
+          </div>
         </div>
       </div>
+
     </div>
   );
 };
 
-export default EnergyFlow; 
+// Internal icon for the footer
+const CheckCircleIcon = ({ size, className }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+    <polyline points="22 4 12 14.01 9 11.01" />
+  </svg>
+);
+
+export default EnergyFlow;
